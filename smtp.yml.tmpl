@@ -1,0 +1,20 @@
+# Copy this file to smtp.yml (or point SMTP_CONFIG_PATH to it) and edit it.
+# Each entry is one SMTP relay. Forms pick one by name with 'smtp_relay: <name>' in forms.yml.
+# Do not write passwords here: 'password_env' names the variable holding the password in .env.
+
+- name: default
+  host: smtp.example.com
+  port: 587
+  starttls: true                  # STARTTLS upgrade (port 587); use false for implicit TLS on 465
+  username: noreply@example.com   # leave empty for a relay without authentication
+  password_env: SMTP_PASSWORD_DEFAULT
+  from_address: noreply@example.com   # From address of every email sent through this relay
+
+# A second relay, e.g. for another domain:
+# - name: partner
+#   host: smtp.partner.example
+#   port: 587
+#   starttls: true
+#   username: noreply@partner.example
+#   password_env: SMTP_PASSWORD_PARTNER
+#   from_address: noreply@partner.example

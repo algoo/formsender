@@ -1,0 +1,31 @@
+# Copy to docker-compose.yml and set the values in .env (see README).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file:
+      - .env
+    environment:
+      FORMS_FILE_PATH: /config/forms.yml
+      SMTP_CONFIG_PATH: /config/smtp.yml
+      STATIC_FOLDER_PATH: /static
+      SENDINGS_LOG_PATH: /var/log/formsender/sendings.log
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      # Code is mounted, not copied: production and development share the same image.
+      - ${FORMSENDER_CODE_DIR:-.}/src:/app/src
+      - ${FORMS_FILE:-./forms.yml}:/config/forms.yml:ro
+      - ${SMTP_FILE:-./smtp.yml}:/config/smtp.yml:ro
+      - ${STATIC_FOLDER_HOST_DIR:-./static}:/static:ro
+      - ${FORMSENDER_LOG_HOST_DIR:-/var/log/formsender}:/var/log/formsender
+    ports:
+      # Bound to localhost only: the Apache reverse proxy is the public entry point.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped

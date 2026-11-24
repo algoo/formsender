@@ -1,0 +1,7 @@
+Flask==3.1.2
+rq==2.3.3
+redis==5.2.1
+PyYAML==6.0.2
+gunicorn==23.0.0
+watchdog==6.0.0
+supervisor==4.3.0

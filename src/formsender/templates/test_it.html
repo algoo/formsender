@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Test - {{ form.label or form.slug }}</title>
+  <link rel="stylesheet" href="https://unpkg.com/@digicreon/mucss/dist/mu.azure.css">
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; color: #222; background: #fff; }
+
+    #status { font-size: 0.9rem; white-space: pre-line; }
+    #preview { flex: 1; width: 100%; min-height: 60vh; box-sizing: border-box; }
+
+    .copy-button { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
+
+    @media (max-width: 1000px) {
+      #preview { min-height: 70vh; }
+    }
+  </style>
+</head>
+<body>
+<main class="container-fluid">
+    <h1>
+      Form {{ form.label or form.slug }}
+      <select data-url-goto style="float: right; max-width: 30em;">
+        <option selected disabled>Choose the form you want to view and test …</option>
+        {% for form in select_forms %}
+          <option data-url="{{form['url']}}">{{ form["label"] }}</option>
+        {% endfor %}
+      </select>
+    </h1>
+    <ul class="tabs" role="tablist">
+        <li><a href="#" role="tab-switch" aria-selected="true" data-tab="tab-test">Form tester</a></li>
+        <li><a href="#" role="tab-switch" data-tab="tab-parameters">Parameters</a></li>
+        <li><a href="#" role="tab-switch" data-tab="tab-templates">Templates</a></li>
+        <li><a href="#" role="tab-switch" data-tab="tab-integration">Integration</a></li>
+        <li><a href="#" role="tab-switch" data-tab="tab-json-struct">JSON structure</a></li>
+    </ul>
+    <div role="tab" data-tab="tab-test">
+      <div class="container-fluid">
+        <div class="row">
+          <div class="col-6">
+            <form id="test-form" onsubmit="return false;">
+              {% for form_field in form.visible_fields() %}
+                <label for="{{ form_field.slug }}">
+                  {{ form_field.label or form_field.slug }}{% if form_field.required %} *{% endif %}
+                  {% if form_field.slug == "message" %}
+                    <textarea id="{{ form_field.slug }}" name="{{ form_field.slug }}"></textarea>
+                  {% else %}
+                    <input type="text" id="{{ form_field.slug }}" name="{{ form_field.slug }}">
+                  {% endif %}
+                </label>
+              {% endfor %}
+              <div class="row">
+                <div class="col-4"><button type="button" id="view-button">Live preview</button></div>
+                <div class="col-8">
+                  <button type="button" id="test-button">Send a test email</button>
+                  <input type="checkbox" id="also-send" name="also_send_to_recipient">
+                  Also send to form recipient
+                </div>
+              </div>
+            </form>
+            <p id="status" role="status"></p>
+          </div>
+          <div class="col-6">
+            <article >
+              <iframe id="preview" title="Rendered email" sandbox=""></iframe>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div role="tab" data-tab="tab-parameters" hidden>
+      <div class="container-fluid">
+        <div class="row">
+          <div class="col-6">
+            <h2>Parameters</h2>
+            <table class="table-hover">
+            {% for name, value in parameters %}
+              <tr>
+                  <td>{{ name }}</td>
+                  <td><code>{{ value }}</code></td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+          <div class="col-6">
+            <h2>Template placeholders fields</h2>
+            <p>Click on the fields to copy / paste.</p>
+            <table class="table-hover">
+              <tr>
+                    <td><code onclick="copyTextContent(this)">{{ '{{ FIELDS }}' }}</code></td>
+                </tr>
+                {% for form_field in form.visible_fields() %}
+                <tr>
+                    <td><code onclick="copyTextContent(this)">{{ '{{ ' ~ form_field.slug ~ ' }}' }}</code></td>
+                </tr>
+              {% endfor %}
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div role="tab" data-tab="tab-templates" hidden>
+      <div class="container-fluid">
+        <h2>Templates</h2>
+        <h3>Subject</h3>
+        <pre><code>{{ raw_subject }}</code></pre>
+        <div class="row">
+          <div class="col-6">
+            <h3>Text template</h3>
+            <pre><code>{{ raw_text if raw_text else "(none)" }}</code></pre>
+          </div>
+          <div class="col-6">
+            <h3>HTML template</h3>
+            <pre><code>{{ raw_html if raw_html else "(none)" }}</code></pre>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-6">
+            <h3>Text signature</h3>
+            <pre><code>{{ raw_text_signature if raw_text_signature else "(none)" }}</code></pre>
+          </div>
+          <div class="col-6">
+            <h3>HTML signature</h3>
+            <pre><code>{{ raw_html_signature if raw_html_signature else "(none)" }}</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div role="tab" data-tab="tab-integration" hidden>
+      <h2>Code for target page</h2>
+      <div class="row">
+        <div class="col-6">
+          <h3>HTML form</h3>
+          <pre><code>{{ html_content_for_form_include }}</code></pre>
+        </div>
+        <div class="col-6">
+          <h3>postForm() JS function</h3>
+          <pre><code>{{ js_content_for_form_include }}</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div role="tab" data-tab="tab-json-struct" hidden>
+      <h2>JSON structure for custom processing</h2>
+      <pre><code>{{ json_content_for_form_include }}</code></pre>
+    </div>
+
+
+
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const switches = document.querySelectorAll('a[role="tab-switch"][data-tab]');
+        const panels   = document.querySelectorAll('div[role="tab"][data-tab]');
+
+        function activate(tabId) {
+          switches.forEach(a => {
+            a.setAttribute('aria-selected', a.dataset.tab === tabId ? 'true' : 'false');
+          });
+          panels.forEach(div => {
+            div.hidden = div.dataset.tab !== tabId;
+          });
+        }
+
+        switches.forEach(a => {
+          a.addEventListener('click', e => {
+            e.preventDefault();          // stop "#" from jumping to the top / changing the URL
+            activate(a.dataset.tab);
+          });
+        });
+
+        // Initial state: the link already marked aria-selected="true", or else the first one
+        const initial =
+          document.querySelector('a[role="tab-switch"][aria-selected="true"]') || switches[0];
+        if (initial) activate(initial.dataset.tab);
+      });
+
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('select[data-url-goto]').forEach(select => {
+          select.addEventListener('change', () => {
+            const url = select.selectedOptions[0]?.dataset.url;
+            if (url) window.location.href = url;
+          });
+        });
+      });
+
+      // When the user comes back with the Back button, some browsers restore the
+      // previous selection. Reset to the placeholder so picking the same form works again.
+      window.addEventListener('pageshow', () => {
+        document.querySelectorAll('select[data-url-goto]').forEach(s => s.selectedIndex = 0);
+      });
+    </script>
+</main>
+
+
+  <script>
+
+
+
+    async function copyTextContent(node) {
+        let copied = false;
+        text = node.innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (error) {
+          // Clipboard API needs a secure context: fall back to a hidden textarea.
+          const scratch = document.createElement("textarea");
+          scratch.value = text;
+          document.body.appendChild(scratch);
+          scratch.select();
+          copied = document.execCommand("copy");
+          scratch.remove();
+        }
+        const original = node.textContent;
+        node.textContent = copied ? "Copied" : "Copy failed";
+        setTimeout(function () { node.textContent = original; }, 1200);
+        }
+
+    (function () {
+      const form = document.getElementById("test-form");
+      const preview = document.getElementById("preview");
+      const status = document.getElementById("status");
+      const previewUrl = {{ preview_url | tojson }};
+      const sendUrl = {{ send_url | tojson }};
+      let timer = null;
+
+      async function refreshPreview() {
+        try {
+          const response = await fetch(previewUrl, { method: "POST", body: new FormData(form) });
+          preview.srcdoc = response.ok ? await response.text() : "<p>Preview error " + response.status + "</p>";
+        } catch (error) {
+          status.textContent = "Network error while rendering the preview.";
+        }
+      }
+
+      form.addEventListener("input", function () {
+        clearTimeout(timer);
+        timer = setTimeout(refreshPreview, 300);
+      });
+
+      document.getElementById("view-button").addEventListener("click", function () {
+        status.textContent = "";
+        refreshPreview();
+      });
+
+      document.getElementById("test-button").addEventListener("click", async function () {
+        status.textContent = "Sending…";
+        try {
+          const response = await fetch(sendUrl, { method: "POST", body: new FormData(form) });
+          if (!response.ok) {
+            status.textContent = "Error " + response.status + " while sending.";
+            return;
+          }
+          const data = await response.json();
+          status.textContent = data.results.map(function (result) {
+            let line = result.kind + ": " + result.status;
+            if (result.recipients.length) line += " to " + result.recipients.join(", ");
+            if (result.error) line += " (" + result.error + ")";
+            return line;
+          }).join("\n") || "Nothing to send.";
+        } catch (error) {
+          status.textContent = "Network error while sending.";
+        }
+      });
+
+
+      async function copyText(text, button) {
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (error) {
+          // Clipboard API needs a secure context: fall back to a hidden textarea.
+          const scratch = document.createElement("textarea");
+          scratch.value = text;
+          document.body.appendChild(scratch);
+          scratch.select();
+          copied = document.execCommand("copy");
+          scratch.remove();
+        }
+        const original = button.textContent;
+        button.textContent = copied ? "Copied" : "Copy failed";
+        setTimeout(function () { button.textContent = original; }, 1200);
+      }
+
+      document.querySelectorAll(".copy-button").forEach(function (button) {
+        button.addEventListener("click", function () {
+          copyText(button.dataset.copy, button);
+        });
+      });
+
+      refreshPreview();
+    })();
+  </script>
+</body>
+</html>

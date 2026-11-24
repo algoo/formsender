@@ -1,0 +1,62 @@
+# Copy this file to forms.yml (or point FORMS_FILE_PATH to it) and edit it.
+# Each entry in the list is one form. Every form needs a unique 'slug'.
+
+- slug: demo_contact
+  mode: async                      # 'async' (queued to the worker) or 'sync' (delivered in the request)
+  smtp_relay: default              # name of a relay in smtp.yml
+  label: Demande de démo
+  send_to_label: Equipe Algoo
+  send_to:
+    - contact@algoo.fr
+  bcc_to:
+    - contact@algoo.fr
+  send_to_field_slug: email
+  domains:
+    - https://www.example.com      # origins allowed to post; use '*' for any origin
+  honeypot: website                # hidden anti-bot field; must be empty
+  fields:
+    - slug: name
+      label: Nom
+      required: true
+      type: text
+    - slug: email
+      label: Email professionnel
+      required: true
+      type: text
+    - slug: phone
+      label: Téléphone
+      required: true
+      type: text
+    - slug: organisation
+      label: Organisation / Entreprise
+      required: false
+      type: text
+    - slug: role
+      label: Poste / Fonction
+      required: false
+      type: text
+    - slug: message
+      label: Votre message
+      required: false
+      type: text
+    - slug: website
+      label: Site web
+      required: false
+      type: text
+      help: Ne pas remplir
+  email_template:
+    subject: "Merci {{ name }} pour votre demande"
+    text_body: |
+      Bonjour {{ name }},
+
+      Merci pour votre demande. Nous revenons vers vous très rapidement.
+
+      Récapitulatif :
+      {{ FIELDS }}
+    html_body: |
+      <div style="font-family: sans-serif; color: #333;">
+        <h1>Bonjour {{ name }},</h1>
+        <p>Merci pour votre demande. Nous revenons vers vous très rapidement.</p>
+        <p>Récapitulatif :</p>
+        {{ FIELDS }}
+      </div>
