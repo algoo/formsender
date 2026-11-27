@@ -8,10 +8,10 @@ def test_loads_sample_form_with_all_properties(forms_file):
 
     form = find_form(forms, "demo_contact")
     assert form.label == "Demande de démo"
-    assert form.send_to == ["contact@algoo.fr"]
-    assert form.bcc_to == ["archive@algoo.fr"]
+    assert form.send_to == ["contact@domain.tld"]
+    assert form.bcc_to == ["bcc@domain.tld"]
     assert form.send_to_field_slug == "email"
-    assert form.domains == ["https://www.algoo.fr"]
+    assert form.domains == ["https://www.domain.tld"]
     assert form.honeypot_slug == "website"
     assert [field.slug for field in form.fields] == ["name", "email", "website", "message"]
     assert form.email_template.subject == "Merci {{ name }}"
@@ -184,3 +184,71 @@ def test_mode_is_loaded():
 
     assert sync_form.mode == "sync"
     assert async_form.mode == "async"
+
+
+def checkbox_field(**overrides):
+    field = {"slug": "accept", "label": "Accepte", "type": "checkbox"}
+    field.update(overrides)
+    return field
+
+
+def parse_one_field(field):
+    return parse_forms([{
+        "slug": "f", "mode": "async", "smtp_relay": "main", "domains": ["*"],
+        "fields": [field],
+    }])[0].fields[0]
+
+
+def test_required_checkbox_keeps_its_required_value():
+    field = parse_one_field(checkbox_field(required=True, required_value="checked"))
+
+    assert field.type == "checkbox"
+    assert field.required_value == "checked"
+
+
+def test_not_checked_is_accepted_as_required_value():
+    field = parse_one_field(checkbox_field(required=True, required_value="not-checked"))
+
+    assert field.required_value == "not-checked"
+
+
+def test_required_checkbox_without_required_value_is_rejected():
+    with pytest.raises(FormsConfigError) as error:
+        parse_one_field(checkbox_field(required=True))
+
+    assert "'required_value' is required for a required checkbox" in error.value.errors[0]
+
+
+def test_unsupported_required_value_is_rejected():
+    with pytest.raises(FormsConfigError) as error:
+        parse_one_field(checkbox_field(required=True, required_value="yes"))
+
+    assert "unsupported required_value 'yes'" in error.value.errors[0]
+
+
+def test_unquoted_yaml_boolean_is_rejected_as_required_value():
+    # YAML reads an unquoted 'true' as a boolean, which is not a valid required_value.
+    with pytest.raises(FormsConfigError) as error:
+        parse_one_field(checkbox_field(required=True, required_value=True))
+
+    assert "'required_value' must be text" in error.value.errors[0]
+
+
+def test_required_value_without_required_is_rejected():
+    with pytest.raises(FormsConfigError) as error:
+        parse_one_field(checkbox_field(required=False, required_value="checked"))
+
+    assert "only applies when 'required' is true" in error.value.errors[0]
+
+
+def test_required_value_on_a_non_checkbox_field_is_rejected():
+    with pytest.raises(FormsConfigError) as error:
+        parse_one_field({"slug": "name", "required": True, "required_value": "checked"})
+
+    assert "only supported for checkbox fields" in error.value.errors[0]
+
+
+def test_optional_checkbox_has_no_required_value():
+    field = parse_one_field(checkbox_field())
+
+    assert field.required_value is None

@@ -8,7 +8,7 @@ from typing import Dict
 from jinja2.sandbox import SandboxedEnvironment
 from markupsafe import Markup
 
-from .models import Form
+from .models import CHECKBOX_CHECKED, Form
 
 
 FIELDS_PLACEHOLDER_NAME = "FIELDS"
@@ -61,13 +61,24 @@ def render_form_html(form: Form) -> str:
     for form_field in form.visible_fields():
         identifier = html.escape(form_field.slug)
         required_attribute = " required" if form_field.required else ""
+        if form_field.type == "checkbox":
+            # HTML 'required' on a checkbox means "must be ticked". A 'not-checked' requirement
+            # has no HTML equivalent: the server enforces it.
+            required_attribute = " required" if form_field.required_value == CHECKBOX_CHECKED else ""
 
         required_marker = " *" if form_field.required else ""
         lines.append(f'  <label for="{identifier}">')
-        lines.append(f'    {html.escape(display_label(form_field))}{required_marker}')
-        if form_field.type == "multiline-text":
+        if form_field.type == "checkbox":
+            lines.append(
+                f'    <input type="checkbox" id="{identifier}" name="{identifier}" '
+                f'value="{CHECKBOX_CHECKED}"{required_attribute}>'
+            )
+            lines.append(f'    {html.escape(display_label(form_field))}{required_marker}')
+        elif form_field.type == "multiline-text":
+            lines.append(f'    {html.escape(display_label(form_field))}{required_marker}')
             lines.append(f'    <textarea id="{identifier}" name="{identifier}"{required_attribute}></textarea>')
         else:
+            lines.append(f'    {html.escape(display_label(form_field))}{required_marker}')
             lines.append(f'    <input type="text" id="{identifier}" name="{identifier}"{required_attribute}>')
         if form_field.help:
             lines.append(f"    <small>{html.escape(form_field.help)}</small>")
@@ -99,6 +110,7 @@ def render_form_json(form: Form) -> str:
                 "name": field.slug,
                 "type": field.type,
                 "required": field.required,
+                "required_value": field.required_value,
                 "help_text": field.help
             } for field in form.fields
         ]
@@ -115,6 +127,10 @@ POST_FORM_JS_TEMPLATE = textwrap.dedent(
       const payload = {{}};
       new FormData(form).forEach((value, key) => {{
         payload[key] = value;
+      }});
+      // Browsers leave unticked checkboxes out of FormData: always send their value.
+      form.querySelectorAll('input[type="checkbox"]').forEach((box) => {{
+        payload[box.name] = box.checked ? "checked" : "not-checked";
       }});
 
       try {{

@@ -14,12 +14,12 @@ SAMPLE_FORMS_YAML = textwrap.dedent(
       label: Demande de démo
       send_to_label: Equipe Algoo
       send_to:
-        - contact@algoo.fr
+        - contact@domain.tld
       bcc_to:
-        - archive@algoo.fr
+        - bcc@domain.tld
       send_to_field_slug: email
       domains:
-        - https://www.algoo.fr
+        - https://www.domain.tld
       honeypot: website
       fields:
         - slug: name
@@ -58,9 +58,9 @@ SAMPLE_SMTP_YAML = textwrap.dedent(
       host: smtp.test
       port: 587
       starttls: false
-      username: noreply@algoo.fr
+      username: noreply@domain.tld
       password_env: SMTP_PASSWORD_MAIN
-      from_address: noreply@algoo.fr
+      from_address: noreply@domain.tld
     """
 )
 
@@ -94,7 +94,7 @@ def settings(tmp_path: Path, forms_file: Path, smtp_file: Path) -> Settings:
         forms_file_path=forms_file,
         smtp_config_path=smtp_file,
         static_folder_path=None,
-        public_base_url="https://forms.algoo.fr",
+        public_base_url="https://forms.domain.tld",
         sendings_log_path=tmp_path / "logs" / "sendings.log",
         test_it_token="test-token",
     )

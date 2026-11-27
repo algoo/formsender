@@ -104,4 +104,4 @@ def test_load_configuration_returns_forms_and_relays(tmp_path, forms_file, smtp_
     forms, relays = load_configuration(forms_file, smtp_file, {"SMTP_PASSWORD_MAIN": "secret"})
 
     assert forms[0].smtp_relay == "main"
-    assert relays["main"].from_address == "noreply@algoo.fr"
+    assert relays["main"].from_address == "noreply@domain.tld"

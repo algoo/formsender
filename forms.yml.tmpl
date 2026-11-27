@@ -7,9 +7,9 @@
   label: Demande de démo
   send_to_label: Equipe Algoo
   send_to:
-    - contact@algoo.fr
+    - sales@domain.tld
   bcc_to:
-    - contact@algoo.fr
+    - sales@domain.tld
   send_to_field_slug: email
   domains:
     - https://www.example.com      # origins allowed to post; use '*' for any origin
@@ -44,6 +44,11 @@
       required: false
       type: text
       help: Ne pas remplir
+    - slug: accept_conditions
+      label: J'accepte que vos données soient traitées pour répondre à ma demande
+      required: true
+      required_value: checked      # 'checked' (must be ticked) or 'not-checked' (must stay unticked)
+      type: checkbox
   email_template:
     subject: "Merci {{ name }} pour votre demande"
     text_body: |

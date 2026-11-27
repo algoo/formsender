@@ -40,7 +40,7 @@ def test_get_js_post_form_prints_script(settings, forms_file):
 
     assert result.exit_code == 0
     assert "function postForm(form)" in result.output
-    assert "https://forms.algoo.fr/forms/demo_contact/entry" in result.output
+    assert "https://forms.domain.tld/forms/demo_contact/entry" in result.output
 
 
 def test_get_js_post_form_unknown_slug_fails(settings, forms_file):

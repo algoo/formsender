@@ -8,7 +8,15 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import yaml
 
-from .models import SUPPORTED_FIELD_TYPES, SUPPORTED_FORM_MODES, EmailTemplate, Field, Form, SmtpRelay
+from .models import (
+    CHECKBOX_VALUES,
+    SUPPORTED_FIELD_TYPES,
+    SUPPORTED_FORM_MODES,
+    EmailTemplate,
+    Field,
+    Form,
+    SmtpRelay,
+)
 
 
 class FormsConfigError(Exception):
@@ -78,12 +86,30 @@ def parse_field(raw_field: Any, form_context: str, errors: List[str]) -> Optiona
             f"(supported: {', '.join(SUPPORTED_FIELD_TYPES)})"
         )
 
+    required_value = read_optional_text(raw_field, "required_value", field_context, errors) or None
+    if field_type == "checkbox":
+        if required and required_value is None:
+            errors.append(
+                f"{field_context}: 'required_value' is required for a required checkbox "
+                f"(one of: {', '.join(CHECKBOX_VALUES)})"
+            )
+        elif required_value is not None and required_value not in CHECKBOX_VALUES:
+            errors.append(
+                f"{field_context}: unsupported required_value '{required_value}' "
+                f"(supported: {', '.join(CHECKBOX_VALUES)})"
+            )
+        elif required_value is not None and not required:
+            errors.append(f"{field_context}: 'required_value' only applies when 'required' is true")
+    elif required_value is not None:
+        errors.append(f"{field_context}: 'required_value' is only supported for checkbox fields")
+
     return Field(
         slug=str(slug),
         label=read_optional_text(raw_field, "label", field_context, errors),
         required=required,
         type=str(field_type),
         help=read_optional_text(raw_field, "help", field_context, errors),
+        required_value=required_value,
     )
 
 

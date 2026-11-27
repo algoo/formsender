@@ -4,8 +4,22 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 
-SUPPORTED_FIELD_TYPES = ("text", "multiline-text")
+SUPPORTED_FIELD_TYPES = ("text", "multiline-text", "checkbox")
 SUPPORTED_FORM_MODES = ("sync", "async")
+
+# Checkbox values, as stored, sent in emails and accepted in required_value.
+CHECKBOX_CHECKED = "checked"
+CHECKBOX_NOT_CHECKED = "not-checked"
+CHECKBOX_VALUES = (CHECKBOX_CHECKED, CHECKBOX_NOT_CHECKED)
+# What a browser or client may send for a ticked box. A missing or other value means not checked.
+CHECKBOX_TRUE_INPUTS = ("checked", "on", "true", "1")
+
+
+def normalize_checkbox_value(raw_value: str) -> str:
+    """Always return 'checked' or 'not-checked', even when the box was not sent at all."""
+    if raw_value.strip().lower() in CHECKBOX_TRUE_INPUTS:
+        return CHECKBOX_CHECKED
+    return CHECKBOX_NOT_CHECKED
 
 
 @dataclass
@@ -15,6 +29,8 @@ class Field:
     required: bool = False
     type: str = "text"
     help: str = ""
+    # Checkbox only, and only when required: the value the box must have ('checked' or 'not-checked').
+    required_value: Optional[str] = None
 
 
 @dataclass

@@ -10,7 +10,7 @@ from flask import Blueprint, Response, abort, current_app, jsonify, render_templ
 
 from .loader import FormsConfigError, find_form, load_configuration, load_forms_file
 from .mailer import build_body_parts, default_team_template, one_line
-from .models import Form
+from .models import Form, normalize_checkbox_value
 from .rendering import render_email_part, render_form_html, render_post_js, render_form_json
 from .tasks import deliver_form_submission, send_test_emails
 from .validation import check_submission
@@ -80,6 +80,7 @@ def get_form_structure(form_slug: str):
                 "slug": form_field.slug,
                 "label": form_field.label,
                 "required": form_field.required,
+                "required_value": form_field.required_value,
                 "type": form_field.type,
                 "help": form_field.help,
             }
@@ -145,7 +146,15 @@ def post_form_entry(form_slug: str):
 
 
 def posted_values(form: Form) -> Dict[str, str]:
-    return {form_field.slug: request.form.get(form_field.slug, "").strip() for form_field in form.fields}
+    """Values posted by the test page. Unticked checkboxes are not posted, so they become 'not-checked'."""
+    values = {}
+    for form_field in form.fields:
+        raw_value = request.form.get(form_field.slug, "")
+        if form_field.type == "checkbox":
+            values[form_field.slug] = normalize_checkbox_value(raw_value)
+        else:
+            values[form_field.slug] = raw_value.strip()
+    return values
 
 
 # Form properties shown elsewhere on the test page (fields and email_template have their own panels).
@@ -270,8 +279,13 @@ def post_test_it_send(form_slug: str):
     require_test_token()
     form = load_form_or_404(form_slug)
     include_submitter = request.form.get("also_send_to_recipient", "") in ("on", "true", "1")
+    values = posted_values(form)
+    # Same rules as the public entry point: a submission that would be refused is not sent.
+    check = check_submission(form, values)
+    if check.errors:
+        return json_error(400, check.errors)
     try:
-        results = send_test_emails(current_settings(), form.slug, posted_values(form), include_submitter)
+        results = send_test_emails(current_settings(), form.slug, check.cleaned_values, include_submitter)
     except FormsConfigError as error:
         return json_error(500, error.errors)
     return jsonify({"results": results})

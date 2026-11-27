@@ -4,7 +4,7 @@ from formsender.config import SettingsError, load_settings
 
 
 REQUIRED_ENVIRONMENT = {
-    "PUBLIC_BASE_URL": "https://forms.algoo.fr",
+    "PUBLIC_BASE_URL": "https://forms.domain.tld",
 }
 
 

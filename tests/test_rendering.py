@@ -88,9 +88,9 @@ def test_form_html_contains_fields_and_hidden_honeypot(forms_file):
 def test_post_js_uses_entry_url_and_is_safe_to_embed(forms_file):
     form = demo_form(forms_file)
 
-    script = render_post_js(form, "https://forms.algoo.fr")
+    script = render_post_js(form, "https://forms.domain.tld")
 
-    assert 'const FORM_ENDPOINT = "https://forms.algoo.fr/forms/demo_contact/entry";' in script
+    assert 'const FORM_ENDPOINT = "https://forms.domain.tld/forms/demo_contact/entry";' in script
     assert "function postForm(form)" in script
     assert "alert(" in script
 
@@ -109,5 +109,73 @@ def test_required_fields_get_an_asterisk_in_their_label():
 
     html = render_form_html(form)
 
-    assert '<label for="name">Nom *</label>' in html
-    assert '<label for="phone">Téléphone</label>' in html
+    assert '<label for="name">\n    Nom *' in html
+    assert '<label for="phone">\n    Téléphone' in html
+
+
+def consent_form(required, required_value):
+    from formsender.loader import parse_forms
+
+    checkbox = {"slug": "accept", "label": "Accepte", "type": "checkbox", "required": required}
+    if required_value is not None:
+        checkbox["required_value"] = required_value
+    return parse_forms([{
+        "slug": "consent", "mode": "async", "smtp_relay": "main", "domains": ["*"],
+        "fields": [checkbox],
+    }])[0]
+
+
+def test_required_checked_checkbox_is_rendered_with_html_required():
+    from formsender.rendering import render_form_html
+
+    html = render_form_html(consent_form(required=True, required_value="checked"))
+
+    assert '<input type="checkbox" id="accept" name="accept" value="checked" required>' in html
+    assert "Accepte *" in html
+
+
+def test_required_not_checked_checkbox_has_no_html_required_attribute():
+    from formsender.rendering import render_form_html
+
+    html = render_form_html(consent_form(required=True, required_value="not-checked"))
+
+    assert '<input type="checkbox" id="accept" name="accept" value="checked">' in html
+    assert "required>" not in html  # enforced server-side only
+
+
+def test_optional_checkbox_is_rendered_without_required():
+    from formsender.rendering import render_form_html
+
+    html = render_form_html(consent_form(required=False, required_value=None))
+
+    assert '<input type="checkbox" id="accept" name="accept" value="checked">' in html
+    assert "required" not in html
+
+
+def test_text_and_html_lists_show_checkbox_values_as_checked_or_not_checked():
+    from formsender.rendering import render_fields_html, render_fields_text
+
+    form = consent_form(required=False, required_value=None)
+
+    assert render_fields_text(form, {"accept": "checked"}) == "- Accepte: checked"
+    assert render_fields_text(form, {"accept": "not-checked"}) == "- Accepte: not-checked"
+    assert "<li>Accepte: <b>not-checked</b></li>" in render_fields_html(form, {"accept": "not-checked"})
+
+
+def test_checkbox_placeholder_renders_its_value_in_emails():
+    from formsender.rendering import render_email_part
+
+    form = consent_form(required=False, required_value=None)
+
+    rendered = render_email_part("Accord : {{ accept }}", {"accept": "not-checked"}, "", is_html=False)
+
+    assert rendered == "Accord : not-checked"
+
+
+def test_post_js_always_sends_checkbox_values_explicitly():
+    from formsender.rendering import render_post_js
+
+    script = render_post_js(consent_form(required=False, required_value=None), "https://forms.domain.tld")
+
+    assert 'form.querySelectorAll(\'input[type="checkbox"]\')' in script
+    assert 'payload[box.name] = box.checked ? "checked" : "not-checked";' in script

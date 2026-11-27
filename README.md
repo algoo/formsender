@@ -1,8 +1,37 @@
 # formsender
 
-formsender receives HTML form submissions as JSON over a small REST API,
-then sends them by email. Emails are sent asynchronously through an RQ queue
-backed by Redis.
+formsender is a contact-form processing backend that allow to implement and process forms from static websites.
+
+It receives HTML form submissions over a small REST/JSON API, validates and sends them by email. 
+
+Emails are sent asynchronously through an RQ queue backed by Redis.
+
+Why you should use formsender?
+
+- You need to process form from static websites
+- formsender is easy to setup and database-less
+- you appreciate that both you and your visitor receive a copy the data filled in the form
+- you like tools helping your integration work like test, examples, ready-to-use JS and HTML code
+- you want to avoid spam bots.
+
+Features included in formsender:
+
+- [x] multiple forms setup
+- [x] mutilple SMTP relay setup
+- [x] easy YAML-based configuration
+- [x] ready-to-use view and test interface
+- [x] simple docker-based deployment
+- [x] sync/async modes for developmet and production deployment
+- [x] no database need
+- [x] easy email templating straight in the YAML config file
+- [x] support for static resources serve (for email design or other usage)
+- [x] live HTML interface to test and try form
+- [x] honeypot mechanism to prevent spam bots
+- [x] parametric recipients: the end user + a series of cc/bcc
+- [x] optionnal and required fields
+- [x] python 3.13 or +
+- [x] docker based deployment. 
+
 
 - **Stack:** Python 3.13, Flask, RQ, Redis, Jinja2, gunicorn, Docker.
 - **Deployment:** one Docker image. The code and `forms.yml` are mounted from the host,
@@ -77,7 +106,7 @@ All global settings come from environment variables. Set them in `.env`.
 | `TEST_IT_TOKEN` | empty | Token that unlocks the `/forms/<slug>/test-it` preview page. Empty disables the page (every request gets 403). |
 | `SMTP_CONFIG_PATH` | `/config/smtp.yml` | Path to the SMTP relays file inside the container. |
 | `SMTP_PASSWORD_<NAME>` | empty | Passwords for the relays, referenced by `password_env` in `smtp.yml`. |
-| `PUBLIC_BASE_URL` | *(required)* | Public URL of the service through the front end, e.g. `https://forms.algoo.fr`. Used in the generated JavaScript. |
+| `PUBLIC_BASE_URL` | *(required)* | Public URL of the service through the front end, e.g. `https://forms.domain.tld`. Used in the generated JavaScript. |
 | `REDIS_URL` | `redis://redis:6379/0` | Redis connection for the RQ queue. |
 | `FORMS_FILE_PATH` | `/config/forms.yml` | Path to the forms file inside the container. |
 | `STATIC_FOLDER_PATH` | empty | Folder served under `/static/` (e.g. images). Empty disables it. |
@@ -110,7 +139,7 @@ the result, and send a real test email when you are happy with it.
 docker compose exec app flask list-forms
 ```
 
-Each line gives the form's test page: `https://forms.algoo.fr/forms/<slug>/test-it?token=<TEST_IT_TOKEN>`.
+Each line gives the form's test page: `https://forms.domain.tld/forms/<slug>/test-it?token=<TEST_IT_TOKEN>`.
 Open it in a browser. Locally, the same page is at `http://127.0.0.1:5000/forms/<slug>/test-it?token=...`
 (the port from `docker-compose.yml`), because `list-forms` prints the public base URL.
 
@@ -149,7 +178,7 @@ under the buttons. Test emails are logged in `sendings.log` with a `test` prefix
 - The token is the only protection. Anyone with the URL can send emails through your relays with
   **Test**. Keep the URL private, and do not paste `list-forms` output into a shared place.
 - Apache logs the query string (`combined` log format), so the token is written to
-  `forms.algoo.fr-access.log`. Restrict who can read that file.
+  `forms.domain.tld-access.log`. Restrict who can read that file.
 - To rotate the token, change `TEST_IT_TOKEN` in `.env`, run `docker compose up -d`, and run
   `list-forms` again. The old URLs then return 403.
 - Apache forwards every path, so the page is reachable from the internet. If you only use it from
@@ -194,14 +223,14 @@ The file is a list of forms. Each form needs a unique `slug`.
 - slug: demo_contact
   mode: async
   label: Demande de démo
-  send_to_label: Equipe Algoo
+  send_to_label: Domain Sales Team
   send_to:
-    - contact@algoo.fr
+    - sales@domain.tld
   bcc_to:
-    - contact@algoo.fr
+    - sales@domain.tld
   send_to_field_slug: email
   domains:
-    - https://www.example.com
+    - https://www.website.tld
   honeypot: website
   fields:
     - slug: name
@@ -227,7 +256,7 @@ See `forms.yml.tmpl` for a complete example.
 | `slug` | yes | | Unique identifier, used in URLs. |
 | `smtp_relay` | yes | | Name of a relay in `smtp.yml`. Its `from_address` and credentials are used to send this form's emails. |
 | `mode` | yes | | `async` queues the delivery to the worker (production). `sync` sends the emails during the request, so errors show up in the response (useful for testing). Must be set explicitly. |
-| `domains` | yes | | Origins allowed to post, e.g. `https://www.example.com`. Use `'*'` to allow any origin. |
+| `domains` | yes | | Origins allowed to post, e.g. `https://www.website.tld`. Use `'*'` to allow any origin. |
 | `label` | no | empty | Human-readable name, shown in the generated HTML and in the team copy subject. |
 | `fields` | no | `[]` | List of fields (see below). |
 | `send_to` | no | `[]` | Team recipients. They receive the team copy. |
@@ -239,13 +268,14 @@ See `forms.yml.tmpl` for a complete example.
 
 #### Field properties
 
-| Property | Required | Default | Description |
-|---|---|---|---|
-| `slug` | yes | | Unique within the form. Used as the field name in the HTML and the JSON. |
-| `label` | no | empty | Label shown to the user and in emails. Falls back to `slug` when empty. |
-| `required` | no | `false` | If `true`, an empty value is rejected. |
-| `type` | no | `text` | Only `text` is supported for now. |
-| `help` | no | empty | Help text shown under the input in the generated HTML. |
+| Property | Required | Default | Description                                                                      |
+|---|---|---|----------------------------------------------------------------------------------|
+| `slug` | yes | | Unique within the form. Used as the field name in the HTML and the JSON.         |
+| `label` | no | empty | Label shown to the user and in emails. Falls back to `slug` when empty.          |
+| `required` | no | `false` | If `true`, an empty value is rejected.                                           |
+| `type` | no | `text` | `text`, `multiline-text` or `checkbox`. A `checkbox` is sent as `checked` or `not-checked`, even when unticked. |
+| `required_value` | yes for a required checkbox, otherwise no | empty | Checkbox only, used with `required: true`: `checked` (the box must be ticked) or `not-checked` (it must stay unticked). Unquoted `true`/`false` are not accepted. |
+| `help` | no | empty | Help text shown under the input in the generated HTML.                           |
 
 Constraints checked by `flask check-forms-config`:
 
@@ -255,6 +285,7 @@ Constraints checked by `flask check-forms-config`:
 - The honeypot field is not `required`.
 - Addresses in `send_to` and `bcc_to` are valid email addresses.
 - `type` is a supported type.
+- A required checkbox has a `required_value`, which is `checked` or `not-checked`. `required_value` is only allowed on a checkbox, and only with `required: true`.
 
 ### Email templates
 
@@ -302,15 +333,10 @@ Signatures are optional and independent of the bodies. Use `text_signature` alon
       {{ FIELDS }}
     text_signature: |
       -- 
-      Damien ACCORSI - Dirigeant Algoo
-      Email : damien.accorsi@algoo.fr
-      Tél. 09.72.49.72.20
-      --
-      🗣️ Tracim - https://www.tracim-teamwork.com - Communication et collaboration d'équipe
-      ✉️ Galae  - https://www.galae.net - Gestion d'e-mail souveraine et autonome
-      🖥️ Algoo  - https://www.algoo.fr  - Informatique libre et professionnelle
-      --
-      Algoo, la colonie des #suricates - Libre & Open Source
+      Jack ROBIN - Sales manager
+      Email : jack@domain.tld
+      Tél. (+01) 999 888 777
+      https://www.domain.tld
 ```
 
 ```yaml
@@ -323,12 +349,13 @@ Signatures are optional and independent of the bodies. Use `text_signature` alon
       <p>Bonjour {{ name }},</p>
       {{ FIELDS }}
     text_signature: |
-      Damien ACCORSI - Dirigeant Algoo
-      Email : damien.accorsi@algoo.fr
+      Jack ROBIN - Sales manager
+      Email : jack@domain.tld
     html_signature: |
-      <p><b>Damien ACCORSI</b> - Dirigeant Algoo<br>
-      <a href="mailto:damien.accorsi@algoo.fr">damien.accorsi@algoo.fr</a></p>
+      <p><b>Jack ROBIN</b> - Sales manager<br>
+      <a href="mailto:jack@domain.tld">jack@domain.tld</a></p>
 ```
+
 
 #### Which email gets what
 
@@ -381,9 +408,9 @@ All request and response bodies are JSON, except the HTML and JavaScript routes.
 ### Submit a form
 
 ```bash
-curl -i -X POST https://forms.algoo.fr/forms/demo_contact/entry \
+curl -i -X POST https://forms.domain.tld/forms/demo_contact/entry \
   -H 'Content-Type: application/json' \
-  -H 'Origin: https://www.example.com' \
+  -H 'Origin: https://www.website.tld' \
   -d '{"name": "Ada", "email": "ada@example.com", "phone": "0123456789"}'
 ```
 
@@ -453,7 +480,7 @@ Prints one line per form, with the URL of its test page:
 ```
 List of forms:
 
-- demo_contact → https://forms.algoo.fr/forms/demo_contact/test-it?token=...
+- demo_contact → https://forms.domain.tld/forms/demo_contact/test-it?token=...
 ```
 
 **Warning:** the URL contains `TEST_IT_TOKEN` in clear text. Do not paste this output into a
@@ -498,7 +525,7 @@ The worker appends one line per email to `SENDINGS_LOG_PATH`
 
 ```
 2026-11-24T12:00:00+00:00 | form=demo_contact | kind=submitter | status=sent | to=ada@example.com | subject=Merci Ada
-2026-11-24T12:00:00+00:00 | form=demo_contact | kind=team copy | status=failed | to=contact@algoo.fr | subject=[COPY] Merci Ada | error=timeout
+2026-11-24T12:00:00+00:00 | form=demo_contact | kind=team copy | status=failed | to=sales@domain.tld | subject=[COPY] Merci Ada | error=timeout
 ```
 
 A failed email is logged with `status=failed` and the job is marked as failed in RQ. formsender does not retry automatically.
@@ -515,21 +542,21 @@ Enable the modules first:
 sudo a2enmod ssl proxy proxy_http headers qos
 ```
 
-Then `/etc/apache2/sites-available/forms.algoo.fr.conf`:
+Then `/etc/apache2/sites-available/forms.domain.tld.conf`:
 
 ```apache
 <VirtualHost *:80>
-    ServerName forms.algoo.fr
+    ServerName forms.domain.tld
     RewriteEngine On
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 </VirtualHost>
 
 <VirtualHost *:443>
-    ServerName forms.algoo.fr
+    ServerName forms.domain.tld
 
     SSLEngine on
-    SSLCertificateFile    /etc/letsencrypt/live/forms.algoo.fr/fullchain.pem
-    SSLCertificateKeyFile /etc/letsencrypt/live/forms.algoo.fr/privkey.pem
+    SSLCertificateFile    /etc/letsencrypt/live/forms.domain.tld/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/forms.domain.tld/privkey.pem
 
     # Rate limiting (mod_qos). Limit requests per client IP.
     <IfModule mod_qos.c>
@@ -543,15 +570,15 @@ Then `/etc/apache2/sites-available/forms.algoo.fr.conf`:
     ProxyPass        /        http://127.0.0.1:8000/
     ProxyPassReverse /        http://127.0.0.1:8000/
 
-    ErrorLog  ${APACHE_LOG_DIR}/forms.algoo.fr-error.log
-    CustomLog ${APACHE_LOG_DIR}/forms.algoo.fr-access.log combined
+    ErrorLog  ${APACHE_LOG_DIR}/forms.domain.tld-error.log
+    CustomLog ${APACHE_LOG_DIR}/forms.domain.tld-access.log combined
 </VirtualHost>
 ```
 
 Enable and reload:
 
 ```bash
-sudo a2ensite forms.algoo.fr
+sudo a2ensite forms.domain.tld
 sudo apachectl configtest && sudo systemctl reload apache2
 ```
 
@@ -560,7 +587,7 @@ Notes:
 - The app does not set CORS headers for the proxy. It sets them itself, so no `Header` directives are needed.
 - The `mod_qos` directive names depend on the mod_qos version. Check them with `apachectl configtest`,
   and adjust the thresholds to your traffic.
-- Set `PUBLIC_BASE_URL` to `https://forms.algoo.fr` so the generated JavaScript points to the public URL.
+- Set `PUBLIC_BASE_URL` to `https://forms.domain.tld` so the generated JavaScript points to the public URL.
 
 ---
 

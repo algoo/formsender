@@ -19,7 +19,7 @@ def client(settings, monkeypatch):
     return application.test_client()
 
 
-ALLOWED_ORIGIN = {"Origin": "https://www.algoo.fr"}
+ALLOWED_ORIGIN = {"Origin": "https://www.domain.tld"}
 VALID_BODY = {"name": "Ada", "email": "ada@example.com", "message": "Hi"}
 
 
@@ -59,7 +59,7 @@ def test_entry_accepts_allowed_origin_and_sends_emails(client):
     )
 
     assert response.status_code == 200
-    assert response.headers["Access-Control-Allow-Origin"] == "https://www.algoo.fr"
+    assert response.headers["Access-Control-Allow-Origin"] == "https://www.domain.tld"
     subjects = [message["Subject"] for message in client.application.sent_messages]
     assert subjects == ["Merci Ada", "[COPY] Merci Ada"]
 
@@ -134,11 +134,11 @@ def test_preflight_options_returns_cors_headers(client):
     response = client.open(
         "/forms/demo_contact/entry",
         method="OPTIONS",
-        headers={"Origin": "https://www.algoo.fr", "Access-Control-Request-Method": "POST"},
+        headers={"Origin": "https://www.domain.tld", "Access-Control-Request-Method": "POST"},
     )
 
     assert response.status_code == 204
-    assert response.headers["Access-Control-Allow-Origin"] == "https://www.algoo.fr"
+    assert response.headers["Access-Control-Allow-Origin"] == "https://www.domain.tld"
     assert "POST" in response.headers["Access-Control-Allow-Methods"]
     assert "Content-Type" in response.headers["Access-Control-Allow-Headers"]
 
@@ -181,7 +181,7 @@ def test_sync_form_delivers_inside_the_request(settings, monkeypatch, tmp_path):
     queue = RecordingQueue()
     client = build_client_for_forms(
         settings, tmp_path,
-        "- slug: s\n  mode: sync\n  smtp_relay: main\n  send_to: ['team@algoo.fr']\n  domains: ['*']\n  fields:\n    - slug: name\n",
+        "- slug: s\n  mode: sync\n  smtp_relay: main\n  send_to: ['recipient@domain.tld']\n  domains: ['*']\n  fields:\n    - slug: name\n",
         queue,
     )
 

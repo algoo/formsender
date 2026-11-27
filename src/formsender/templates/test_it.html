@@ -44,10 +44,14 @@
             <form id="test-form" onsubmit="return false;">
               {% for form_field in form.visible_fields() %}
                 <label for="{{ form_field.slug }}">
-                  {{ form_field.label or form_field.slug }}{% if form_field.required %} *{% endif %}
-                  {% if form_field.slug == "message" %}
+                  {% if form_field.type == "checkbox" %}
+                    <input type="checkbox" id="{{ form_field.slug }}" name="{{ form_field.slug }}" value="checked">
+                    {{ form_field.label or form_field.slug }}{% if form_field.required %} *{% endif %}
+                  {% elif form_field.type == "multiline-text" %}
+                    {{ form_field.label or form_field.slug }}{% if form_field.required %} *{% endif %}
                     <textarea id="{{ form_field.slug }}" name="{{ form_field.slug }}"></textarea>
                   {% else %}
+                    {{ form_field.label or form_field.slug }}{% if form_field.required %} *{% endif %}
                     <input type="text" id="{{ form_field.slug }}" name="{{ form_field.slug }}">
                   {% endif %}
                 </label>
@@ -252,7 +256,11 @@
         try {
           const response = await fetch(sendUrl, { method: "POST", body: new FormData(form) });
           if (!response.ok) {
-            status.textContent = "Error " + response.status + " while sending.";
+            // 400: the values break the form rules (for example a required checkbox): nothing was sent.
+            const failure = await response.json().catch(function () { return {}; });
+            status.textContent = failure.errors
+              ? "Not sent:\n" + failure.errors.join("\n")
+              : "Error " + response.status + " while sending.";
             return;
           }
           const data = await response.json();
