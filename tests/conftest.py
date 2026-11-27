@@ -12,7 +12,7 @@ SAMPLE_FORMS_YAML = textwrap.dedent(
       mode: async
       smtp_relay: main
       label: Demande de démo
-      send_to_label: Equipe Algoo
+      send_to_label: DOMAIN.TLD Sales team
       send_to:
         - contact@domain.tld
       bcc_to:
